@@ -1,4 +1,6 @@
-__pycache__/
-*.pyc
-.venv/
-venv/
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+android/today-todo.apk

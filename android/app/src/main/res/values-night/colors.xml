@@ -1,0 +1,15 @@
+<resources>
+    <color name="bg">#18191B</color>
+    <color name="card">#242528</color>
+    <color name="text">#E8EAED</color>
+    <color name="sub_text">#9AA0A6</color>
+    <color name="line">#3A3B3F</color>
+    <color name="primary">#8AB4F8</color>
+    <color name="star_on">#FDD663</color>
+    <color name="urgent_over">#F28B82</color>
+    <color name="urgent_today">#F28B82</color>
+    <color name="urgent_soon">#FDD663</color>
+    <color name="urgent_left">#81C995</color>
+    <color name="widget_bg">#F2242528</color>
+    <color name="leftover_bg">#5C4A1A</color>
+</resources>

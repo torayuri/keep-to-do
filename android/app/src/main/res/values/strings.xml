@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">今日のTODO</string>
+    <string name="widget_label">今日のTODO</string>
+    <string name="widget_description">今日の日付と、今日やること・今後のタスク（残り日数つき）を表示します</string>
+</resources>

@@ -48,6 +48,12 @@ class TaskLogicTest {
     }
 
     @Test
+    fun parseVersionCode() {
+        assertEquals(12L, UpdateChecker.parseVersionCode("v1.0.12"))
+        assertEquals(null, UpdateChecker.parseVersionCode("latest"))
+    }
+
+    @Test
     fun pruneDone() {
         val now = 100L * 24 * 60 * 60 * 1000
         val old = Task("a", "old", done = true, doneAt = now - 31L * 24 * 60 * 60 * 1000)

@@ -3,6 +3,8 @@ package com.torayuri.todaytodo
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
@@ -59,12 +61,39 @@ class MainActivity : Activity() {
             if (actionId == EditorInfo.IME_ACTION_DONE) { addTask(); true } else false
         }
         doneHeader.setOnClickListener { showDone = !showDone; render() }
+
+        val versionText = findViewById<TextView>(R.id.version_text)
+        versionText.text = "バージョン ${UpdateChecker.currentVersionName(this)}（タップで更新を確認）"
+        versionText.setOnClickListener {
+            Toast.makeText(this, "更新を確認しています…", Toast.LENGTH_SHORT).show()
+            UpdateChecker.check(this, force = true) { release ->
+                showUpdate(release)
+                if (release == null) Toast.makeText(this, "最新のバージョンです", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showUpdate(release: UpdateChecker.Release?) {
+        val banner = findViewById<View>(R.id.update_banner)
+        if (release == null || isFinishing) {
+            banner.visibility = View.GONE
+            return
+        }
+        banner.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.update_text).text =
+            "🔔 新しいバージョン ${release.tag} があります\nダウンロード後に開くと上書きインストールできます（タスクは消えません）"
+        findViewById<Button>(R.id.update_button).setOnClickListener {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl))) }
+                .onFailure { Toast.makeText(this, "ブラウザを開けませんでした", Toast.LENGTH_SHORT).show() }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         tasks = TaskStore.load(this)
         render()
+        showUpdate(UpdateChecker.available(this))
+        UpdateChecker.check(this) { showUpdate(it) }
     }
 
     private fun applyInsets(root: View) {

@@ -17,6 +17,9 @@ class TodoWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         updateAll(context)
+        // アプリを開かなくても更新に気づけるよう、ウィジェット更新時にも確認する（6時間に1回まで）
+        val pending = goAsync()
+        UpdateChecker.check(context) { pending.finish() }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -56,13 +59,15 @@ class TodoWidget : AppWidgetProvider() {
             val today = LocalDate.now()
             val tasks = TaskStore.load(context)
             val todayCount = TaskLogic.todayTasks(tasks, today).size
+            val hasUpdate = UpdateChecker.available(context) != null
 
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.widget)
                 views.setTextViewText(R.id.widget_date, TaskLogic.fmtDate(today))
+                val summary = if (todayCount > 0) "今日やること ${todayCount}件" else "今日やることは未選択"
                 views.setTextViewText(
                     R.id.widget_summary,
-                    if (todayCount > 0) "今日やること ${todayCount}件" else "今日やることは未選択",
+                    if (hasUpdate) "🔔 アプリ更新あり\n$summary" else summary,
                 )
 
                 val serviceIntent = Intent(context, TodoWidgetService::class.java).apply {

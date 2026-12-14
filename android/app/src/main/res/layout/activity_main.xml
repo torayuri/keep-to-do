@@ -42,6 +42,33 @@
             android:orientation="vertical"
             android:padding="12dp">
 
+            <!-- アップデートのお知らせ -->
+            <LinearLayout
+                android:id="@+id/update_banner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/leftover_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="12dp"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/update_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/text"
+                    android:textSize="14sp" />
+                <Button
+                    android:id="@+id/update_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/primary"
+                    android:text="ダウンロード"
+                    android:textColor="@color/card" />
+            </LinearLayout>
+
             <!-- 追加フォーム -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -185,6 +212,15 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/version_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="16dp"
+                android:textColor="@color/sub_text"
+                android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

@@ -20,12 +20,15 @@ private sealed class Row {
 private class Factory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
     private var rows: List<Row> = emptyList()
     private var today: LocalDate = LocalDate.now()
+    /** ライト/ダーク設定を反映した色を取るための Context */
+    private var themed: Context = context
 
     override fun onCreate() {}
     override fun onDestroy() {}
 
     override fun onDataSetChanged() {
         today = LocalDate.now()
+        themed = ThemePrefs.themed(context)
         val tasks = TaskStore.load(context)
         val todays = TaskLogic.todayTasks(tasks, today)
         val upcoming = TaskLogic.upcomingTasks(tasks, today)
@@ -51,11 +54,11 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
         return when (val row = rows.getOrNull(position)) {
             is Row.Header -> RemoteViews(pkg, R.layout.widget_row_header).apply {
                 setTextViewText(R.id.row_text, row.text)
-                setTextColor(R.id.row_text, context.getColor(R.color.text))
+                setTextColor(R.id.row_text, themed.getColor(R.color.text))
             }
             is Row.Note -> RemoteViews(pkg, R.layout.widget_row_header).apply {
                 setTextViewText(R.id.row_text, row.text)
-                setTextColor(R.id.row_text, context.getColor(R.color.sub_text))
+                setTextColor(R.id.row_text, themed.getColor(R.color.sub_text))
             }
             is Row.TodayTask -> taskRow(row.task, checkable = true)
             is Row.Upcoming -> taskRow(row.task, checkable = false)
@@ -66,9 +69,11 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
     private fun taskRow(task: Task, checkable: Boolean): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_row_task).apply {
             setTextViewText(R.id.row_check, if (checkable) "☐" else "・")
+            setTextColor(R.id.row_check, themed.getColor(R.color.text))
+            setTextColor(R.id.row_title, themed.getColor(R.color.text))
             setTextViewText(R.id.row_title, task.title)
             setTextViewText(R.id.row_due, TaskLogic.dueText(task, today))
-            setTextColor(R.id.row_due, context.getColor(urgencyColor(TaskLogic.urgency(task, today))))
+            setTextColor(R.id.row_due, themed.getColor(urgencyColor(TaskLogic.urgency(task, today))))
             // 行のビューは使い回されるので、今後のタスクにも「何もしない」タップを必ず設定する
             val fillIn = if (checkable) Intent().putExtra(TodoWidget.EXTRA_TASK_ID, task.id) else Intent()
             setOnClickFillInIntent(R.id.row_root, fillIn)

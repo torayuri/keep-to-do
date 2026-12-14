@@ -60,9 +60,18 @@ class TodoWidget : AppWidgetProvider() {
             val tasks = TaskStore.load(context)
             val todayCount = TaskLogic.todayTasks(tasks, today).size
             val hasUpdate = UpdateChecker.available(context) != null
+            val accent = ThemePrefs.accent(context)
+            val themed = ThemePrefs.themed(context)
 
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.widget)
+                views.setInt(R.id.widget_bg, "setColorFilter", themed.getColor(R.color.card))
+                views.setInt(R.id.widget_bg, "setImageAlpha", ThemePrefs.widgetAlpha(context))
+                views.setInt(R.id.widget_header_bg, "setColorFilter", accent.accent)
+                for (v in intArrayOf(R.id.widget_date, R.id.widget_summary, R.id.widget_plus)) {
+                    views.setTextColor(v, accent.onAccent)
+                }
+                views.setTextColor(R.id.widget_empty, themed.getColor(R.color.sub_text))
                 views.setTextViewText(R.id.widget_date, TaskLogic.fmtDate(today))
                 val summary = if (todayCount > 0) "今日やること ${todayCount}件" else "今日やることは未選択"
                 views.setTextViewText(

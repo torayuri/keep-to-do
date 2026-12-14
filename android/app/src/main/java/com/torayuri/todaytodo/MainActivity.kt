@@ -3,7 +3,14 @@ package com.torayuri.todaytodo
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.WindowInsetsController
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.net.Uri
 import android.graphics.Paint
 import android.os.Build
@@ -36,6 +43,11 @@ class MainActivity : Activity() {
     private lateinit var allCount: TextView
     private lateinit var doneHeader: TextView
 
+    override fun attachBaseContext(newBase: Context) {
+        // ライト/ダークの指定をアプリ画面に反映
+        super.attachBaseContext(ThemePrefs.themed(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -61,6 +73,8 @@ class MainActivity : Activity() {
             if (actionId == EditorInfo.IME_ACTION_DONE) { addTask(); true } else false
         }
         doneHeader.setOnClickListener { showDone = !showDone; render() }
+        findViewById<View>(R.id.open_settings).setOnClickListener { showThemeDialog() }
+        applyAccent()
 
         val versionText = findViewById<TextView>(R.id.version_text)
         versionText.text = "バージョン ${UpdateChecker.currentVersionName(this)}（タップで更新を確認）"
@@ -192,6 +206,112 @@ class MainActivity : Activity() {
         dueButton.text = newDue?.let { "〆${TaskLogic.fmtDate(it)}" } ?: "期限"
     }
 
+    // ---------------------------------------------------------------- テーマ
+    private fun applyAccent() {
+        val a = ThemePrefs.accent(this)
+        findViewById<View>(R.id.root).setBackgroundColor(a.accent)
+        for (id in intArrayOf(R.id.today_label, R.id.today_date, R.id.open_settings)) {
+            findViewById<TextView>(id).setTextColor(a.onAccent)
+        }
+        @Suppress("DEPRECATION")
+        window.statusBarColor = a.accent
+        val lightBar = a.onAccent != Color.WHITE
+        if (Build.VERSION.SDK_INT >= 30) {
+            val flag = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            window.insetsController?.setSystemBarsAppearance(if (lightBar) flag else 0, flag)
+        } else {
+            @Suppress("DEPRECATION")
+            val decor = window.decorView
+            @Suppress("DEPRECATION")
+            decor.systemUiVisibility = if (lightBar) {
+                decor.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            } else {
+                decor.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            }
+        }
+        val tint = ColorStateList.valueOf(a.strong)
+        findViewById<Button>(R.id.add_button).backgroundTintList = tint
+        findViewById<Button>(R.id.update_button).backgroundTintList = tint
+        dueButton.setTextColor(a.strong)
+        todayCheck.buttonTintList = tint
+    }
+
+    private fun showThemeDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_theme, null)
+        val colorsBox = view.findViewById<LinearLayout>(R.id.theme_colors)
+        val colorName = view.findViewById<TextView>(R.id.theme_color_name)
+        val density = resources.displayMetrics.density
+        val size = (40 * density).toInt()
+        val margin = (5 * density).toInt()
+        val ringColor = getColor(R.color.text)
+
+        fun drawSwatches() {
+            colorsBox.removeAllViews()
+            val selected = ThemePrefs.accentIndex(this)
+            colorName.text = ThemePrefs.ACCENTS[selected].name
+            ThemePrefs.ACCENTS.chunked(5).forEachIndexed { rowIndex, row ->
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                row.forEachIndexed { i, accent ->
+                    val index = rowIndex * 5 + i
+                    val swatch = TextView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(size, size).apply { setMargins(margin, margin, margin, margin) }
+                        gravity = android.view.Gravity.CENTER
+                        text = if (index == selected) "✓" else ""
+                        setTextColor(accent.onAccent)
+                        textSize = 18f
+                        contentDescription = accent.name
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(accent.accent)
+                            if (index == selected) setStroke((3 * density).toInt(), ringColor)
+                        }
+                        setOnClickListener {
+                            ThemePrefs.set(this@MainActivity, accent = index)
+                            applyAccent()
+                            render()
+                            drawSwatches()
+                        }
+                    }
+                    line.addView(swatch)
+                }
+                colorsBox.addView(line)
+            }
+        }
+        drawSwatches()
+
+        lateinit var dialog: AlertDialog
+        fun fillRadios(group: RadioGroup, labels: List<String>, checked: Int, onPick: (Int) -> Unit) {
+            labels.forEachIndexed { i, label ->
+                group.addView(RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = label
+                    setTextColor(getColor(R.color.text))
+                    buttonTintList = ColorStateList.valueOf(ThemePrefs.accent(this@MainActivity).strong)
+                    isChecked = i == checked
+                    setOnClickListener { onPick(i) }
+                })
+            }
+        }
+        fillRadios(view.findViewById(R.id.theme_mode), ThemePrefs.MODE_LABELS, ThemePrefs.mode(this)) { mode ->
+            if (mode != ThemePrefs.mode(this)) {
+                ThemePrefs.set(this, mode = mode)
+                dialog.dismiss()
+                recreate()
+            }
+        }
+        fillRadios(
+            view.findViewById(R.id.theme_widget_alpha),
+            ThemePrefs.WIDGET_ALPHA_LABELS,
+            ThemePrefs.widgetAlphaIndex(this),
+        ) { ThemePrefs.set(this, widgetAlpha = it) }
+
+        dialog = AlertDialog.Builder(this)
+            .setTitle("テーマ")
+            .setView(view)
+            .setPositiveButton("閉じる", null)
+            .show()
+    }
+
     // ---------------------------------------------------------------- 描画
     private enum class Mode { TODAY, ALL, DONE }
 
@@ -233,6 +353,7 @@ class MainActivity : Activity() {
             due.setTextColor(getColor(urgencyColor(TaskLogic.urgency(task, today))))
             extra.visibility = if (mode == Mode.ALL && TaskLogic.isLeftover(task, today)) View.VISIBLE else View.GONE
 
+            check.buttonTintList = ColorStateList.valueOf(ThemePrefs.accent(this).strong)
             check.isChecked = task.done
             check.setOnClickListener { setDone(task, check.isChecked) }
             if (task.done) title.paintFlags = title.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -246,7 +367,7 @@ class MainActivity : Activity() {
                     val on = task.today == today
                     action.text = if (on) "★" else "☆"
                     action.textSize = 26f
-                    action.setTextColor(getColor(if (on) R.color.star_on else R.color.sub_text))
+                    action.setTextColor(if (on) ThemePrefs.accent(this).strong else getColor(R.color.sub_text))
                     action.contentDescription = if (on) "今日やるから外す" else "今日やる"
                     action.setOnClickListener { toggleToday(task) }
                 }

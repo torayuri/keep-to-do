@@ -1,0 +1,5 @@
+<!-- 白で描き、ウィジェット側で色を重ねる（setColorFilter） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="20dp" />
+</shape>

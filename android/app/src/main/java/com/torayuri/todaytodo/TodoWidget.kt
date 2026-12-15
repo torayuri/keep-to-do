@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** ホーム画面ウィジェット: 今日の日付・今日やるタスク(チェックで完了)・今後のタスク(残り日数) */
@@ -108,7 +109,7 @@ class TodoWidget : AppWidgetProvider() {
             }
             @Suppress("DEPRECATION")
             manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-            scheduleMidnight(context)
+            scheduleNext(context, tasks)
         }
 
         private fun refreshIntent(context: Context) = PendingIntent.getBroadcast(
@@ -117,10 +118,11 @@ class TodoWidget : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        /** 日付が変わったら表示（今日の日付・残り日数）を更新する */
-        private fun scheduleMidnight(context: Context) {
-            val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
-                .toInstant().toEpochMilli() + 5_000
+        /** 日付が変わったときや残り時間の表示が変わるときにウィジェットを更新する */
+        private fun scheduleNext(context: Context, tasks: List<Task>) {
+            val next = TaskLogic.nextRefresh(tasks, LocalDateTime.now())
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1_000
+            // RTC（端末を起こさない）: 画面がついたときに最新の表示になる
             context.getSystemService(AlarmManager::class.java)
                 .setAndAllowWhileIdle(AlarmManager.RTC, next, refreshIntent(context))
         }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class TodoWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext)
@@ -19,7 +20,8 @@ private sealed class Row {
 
 private class Factory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
     private var rows: List<Row> = emptyList()
-    private var today: LocalDate = LocalDate.now()
+    private var now: LocalDateTime = LocalDateTime.now()
+    private val today: LocalDate get() = now.toLocalDate()
     /** ライト/ダーク設定を反映した色を取るための Context */
     private var themed: Context = context
 
@@ -27,7 +29,7 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
     override fun onDestroy() {}
 
     override fun onDataSetChanged() {
-        today = LocalDate.now()
+        now = LocalDateTime.now()
         themed = ThemePrefs.themed(context)
         val tasks = TaskStore.load(context)
         val todays = TaskLogic.todayTasks(tasks, today)
@@ -72,8 +74,8 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
             setTextColor(R.id.row_check, themed.getColor(R.color.text))
             setTextColor(R.id.row_title, themed.getColor(R.color.text))
             setTextViewText(R.id.row_title, task.title)
-            setTextViewText(R.id.row_due, TaskLogic.dueText(task, today))
-            setTextColor(R.id.row_due, themed.getColor(urgencyColor(TaskLogic.urgency(task, today))))
+            setTextViewText(R.id.row_due, TaskLogic.dueText(task, now))
+            setTextColor(R.id.row_due, themed.getColor(urgencyColor(TaskLogic.urgency(task, now))))
             // 行のビューは使い回されるので、今後のタスクにも「何もしない」タップを必ず設定する
             val fillIn = if (checkable) Intent().putExtra(TodoWidget.EXTRA_TASK_ID, task.id) else Intent()
             setOnClickFillInIntent(R.id.row_root, fillIn)

@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 
 /** タスクを端末内 (SharedPreferences) に保存する。保存するとウィジェットも更新される。 */
@@ -41,6 +42,7 @@ object TaskStore {
         put("id", t.id)
         put("title", t.title)
         put("due", t.due?.toString() ?: JSONObject.NULL)
+        put("dueTime", t.dueTime?.toString() ?: JSONObject.NULL)
         put("today", t.today?.toString() ?: JSONObject.NULL)
         put("done", t.done)
         put("doneAt", t.doneAt ?: JSONObject.NULL)
@@ -51,6 +53,7 @@ object TaskStore {
         id = o.getString("id"),
         title = o.getString("title"),
         due = o.optDate("due"),
+        dueTime = if (o.isNull("dueTime")) null else runCatching { LocalTime.parse(o.getString("dueTime")) }.getOrNull(),
         today = o.optDate("today"),
         done = o.optBoolean("done"),
         doneAt = if (o.isNull("doneAt")) null else o.optLong("doneAt"),

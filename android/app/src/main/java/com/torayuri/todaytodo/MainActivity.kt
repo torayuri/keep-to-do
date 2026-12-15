@@ -25,11 +25,25 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.app.TimePickerDialog
+import android.content.DialogInterface
+import android.os.Handler
+import android.os.Looper
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 class MainActivity : Activity() {
     private lateinit var tasks: MutableList<Task>
     private var newDue: LocalDate? = null
+    private var newDueTime: LocalTime? = null
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            render() // 「あと○分」を更新
+            ticker.postDelayed(this, 30_000)
+        }
+    }
     private var showDone = false
 
     private lateinit var dateView: TextView
@@ -65,9 +79,9 @@ class MainActivity : Activity() {
         doneHeader = findViewById(R.id.done_header)
 
         dueButton.setOnClickListener {
-            pickDate(newDue) { d -> newDue = d; updateDueButton() }
+            pickDue(newDue, newDueTime) { d, t -> newDue = d; newDueTime = t; updateDueButton() }
         }
-        dueButton.setOnLongClickListener { newDue = null; updateDueButton(); true }
+        dueButton.setOnLongClickListener { newDue = null; newDueTime = null; updateDueButton(); true }
         findViewById<Button>(R.id.add_button).setOnClickListener { addTask() }
         titleInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) { addTask(); true } else false
@@ -106,8 +120,15 @@ class MainActivity : Activity() {
         super.onResume()
         tasks = TaskStore.load(this)
         render()
+        ticker.removeCallbacks(tick)
+        ticker.postDelayed(tick, 30_000)
         showUpdate(UpdateChecker.available(this))
         UpdateChecker.check(this) { showUpdate(it) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ticker.removeCallbacks(tick)
     }
 
     private fun applyInsets(root: View) {
@@ -137,11 +158,13 @@ class MainActivity : Activity() {
                 id = TaskStore.newId(),
                 title = title,
                 due = newDue,
+                dueTime = newDueTime,
                 today = if (todayCheck.isChecked) LocalDate.now() else null,
             ),
         )
         titleInput.text.clear()
         newDue = null
+        newDueTime = null
         todayCheck.isChecked = false
         updateDueButton()
         commit()
@@ -165,14 +188,15 @@ class MainActivity : Activity() {
         val dueBtn = view.findViewById<Button>(R.id.edit_due)
         val clearBtn = view.findViewById<Button>(R.id.edit_due_clear)
         var due = task.due
+        var dueTime = task.dueTime
         fun refresh() {
-            dueBtn.text = due?.let { "期限: ${TaskLogic.fmtDate(it)}" } ?: "期限なし（タップで設定）"
+            dueBtn.text = due?.let { "期限: ${TaskLogic.fmtDue(it, dueTime)}" } ?: "期限なし（タップで設定）"
             clearBtn.visibility = if (due == null) View.GONE else View.VISIBLE
         }
         input.setText(task.title)
         refresh()
-        dueBtn.setOnClickListener { pickDate(due) { d -> due = d; refresh() } }
-        clearBtn.setOnClickListener { due = null; refresh() }
+        dueBtn.setOnClickListener { pickDue(due, dueTime) { d, t -> due = d; dueTime = t; refresh() } }
+        clearBtn.setOnClickListener { due = null; dueTime = null; refresh() }
 
         AlertDialog.Builder(this)
             .setTitle("タスクを編集")
@@ -181,6 +205,7 @@ class MainActivity : Activity() {
                 val title = input.text.toString().trim()
                 if (title.isNotEmpty()) task.title = title
                 task.due = due
+                task.dueTime = if (due == null) null else dueTime
                 commit()
             }
             .setNegativeButton("キャンセル", null)
@@ -196,14 +221,21 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun pickDate(initial: LocalDate?, onPicked: (LocalDate) -> Unit) {
-        val d = initial ?: LocalDate.now()
-        DatePickerDialog(this, { _, y, m, day -> onPicked(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth)
-            .show()
+    /** 日付 → 時刻の順に選ぶ。時刻は「時刻なし」も選べる */
+    private fun pickDue(initialDate: LocalDate?, initialTime: LocalTime?, onPicked: (LocalDate, LocalTime?) -> Unit) {
+        val d = initialDate ?: LocalDate.now()
+        DatePickerDialog(this, { _, y, m, day ->
+            val date = LocalDate.of(y, m + 1, day)
+            val t = initialTime ?: LocalTime.of(LocalTime.now().hour, 0)
+            val timeDialog = TimePickerDialog(this, { _, h, min -> onPicked(date, LocalTime.of(h, min)) }, t.hour, t.minute, true)
+            timeDialog.setTitle("時刻（分単位）")
+            timeDialog.setButton(DialogInterface.BUTTON_NEGATIVE, "時刻なし") { _, _ -> onPicked(date, null) }
+            timeDialog.show()
+        }, d.year, d.monthValue - 1, d.dayOfMonth).show()
     }
 
     private fun updateDueButton() {
-        dueButton.text = newDue?.let { "〆${TaskLogic.fmtDate(it)}" } ?: "期限"
+        dueButton.text = newDue?.let { "〆${TaskLogic.fmtDue(it, newDueTime)}" } ?: "期限"
     }
 
     // ---------------------------------------------------------------- テーマ
@@ -339,7 +371,8 @@ class MainActivity : Activity() {
             container.addView(tv)
             return
         }
-        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate()
         for (task in list) {
             val row = LayoutInflater.from(this).inflate(R.layout.item_task, container, false)
             val check = row.findViewById<CheckBox>(R.id.task_check)
@@ -349,8 +382,8 @@ class MainActivity : Activity() {
             val action = row.findViewById<TextView>(R.id.task_action)
 
             title.text = task.title
-            due.text = TaskLogic.dueText(task, today)
-            due.setTextColor(getColor(urgencyColor(TaskLogic.urgency(task, today))))
+            due.text = TaskLogic.dueText(task, now)
+            due.setTextColor(getColor(urgencyColor(TaskLogic.urgency(task, now))))
             extra.visibility = if (mode == Mode.ALL && TaskLogic.isLeftover(task, today)) View.VISIBLE else View.GONE
 
             check.buttonTintList = ColorStateList.valueOf(ThemePrefs.accent(this).strong)

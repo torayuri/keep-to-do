@@ -11,7 +11,10 @@ import java.net.URL
 object UpdateChecker {
     private const val LATEST_URL = "https://api.github.com/repos/torayuri/keep-to-do/releases/latest"
     private const val PREFS = "update"
-    private const val CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000
+    /** ウィジェットからのバックグラウンド確認の間隔 */
+    const val WIDGET_INTERVAL_MS = 6L * 60 * 60 * 1000
+    /** アプリを開いたときの確認の間隔（短時間に何度も開いたとき用） */
+    const val APP_INTERVAL_MS = 5L * 60 * 1000
 
     data class Release(val versionCode: Long, val tag: String, val apkUrl: String)
 
@@ -29,12 +32,17 @@ object UpdateChecker {
         return Release(code, p.getString("tag", "") ?: "", p.getString("apk", "") ?: "")
     }
 
-    /** 最新版を確認する（前回から 6 時間以内なら確認しない）。結果はメインスレッドで返す */
-    fun check(context: Context, force: Boolean = false, onResult: (Release?) -> Unit) {
+    /** 最新版を確認する（前回から intervalMs 以内なら確認しない）。結果はメインスレッドで返す */
+    fun check(
+        context: Context,
+        intervalMs: Long = APP_INTERVAL_MS,
+        force: Boolean = false,
+        onResult: (Release?) -> Unit,
+    ) {
         val app = context.applicationContext
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (!force && now - p.getLong("checkedAt", 0) < CHECK_INTERVAL_MS) {
+        if (!force && now - p.getLong("checkedAt", 0) < intervalMs) {
             onResult(available(app))
             return
         }

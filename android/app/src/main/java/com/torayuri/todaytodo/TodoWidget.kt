@@ -19,7 +19,7 @@ class TodoWidget : AppWidgetProvider() {
         updateAll(context)
         // アプリを開かなくても更新に気づけるよう、ウィジェット更新時にも確認する（6時間に1回まで）
         val pending = goAsync()
-        UpdateChecker.check(context) { pending.finish() }
+        UpdateChecker.check(context, UpdateChecker.WIDGET_INTERVAL_MS) { pending.finish() }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
